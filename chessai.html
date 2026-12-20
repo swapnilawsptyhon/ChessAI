@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Multi-AI Chess Arena — Neutral Tech Logos Edition</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <!-- Embedded robust chess rule validation engine -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --card-bg: #1e293b;
+      --text-main: #f8fafc;
+      --board-light: #f0d9b5;
+      --board-dark: #b58863;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 100%);
+      color: var(--text-main);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      min-height: 100vh;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    .retro-theme {
+      --bg-dark: #051405;
+      --card-bg: #0a290a;
+      --text-main: #00ff00;
+      --board-light: #8bac0f;
+      --board-dark: #306230;
+      font-family: 'Courier New', Courier, monospace !important;
+    }
+
+    .retro-theme .card, .retro-theme .btn, .retro-theme select, .retro-theme input {
+      border-radius: 0 !important;
+      border: 2px solid #00ff00 !important;
+    }
+
+    .header-nav .nav-link {
+      color: #94a3b8;
+      font-weight: 600;
+      border-bottom: 3px solid transparent;
+      padding: 0.5rem 0.75rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      font-size: 0.9rem;
+    }
+
+    .header-nav .nav-link:hover { color: #f8fafc; }
+    .header-nav .nav-link.active-gemini { color: #38bdf8; border-bottom-color: #38bdf8; }
+    .header-nav .nav-link.active-chatgpt { color: #34d399; border-bottom-color: #34d399; }
+    .header-nav .nav-link.active-claude { color: #a78bfa; border-bottom-color: #a78bfa; }
+
+    .chess-container {
+      width: 100%;
+      max-width: 460px;
+      margin: 0 auto;
+    }
+
+    .chessboard {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      border: 4px solid #334155;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    .square {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+      width: 100%;
+      height: 100%;
+    }
+
+    .square.light { background-color: var(--board-light); }
+    .square.dark { background-color: var(--board-dark); }
+    .square.selected { background-color: rgba(234, 179, 8, 0.65) !important; }
+    .square.in-check { background-color: rgba(239, 68, 68, 0.75) !important; }
+
+    .square .move-indicator {
+      width: 26%;
+      height: 26%;
+      background-color: rgba(0, 0, 0, 0.3);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .square .capture-indicator {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border: 4px solid rgba(239, 68, 68, 0.6);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .piece {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: clamp(1.8rem, 6vmin, 2.6rem);
+      cursor: pointer;
+      z-index: 2;
+      line-height: 1;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+    }
+
+    .chat-box {
+      height: 150px;
+      overflow-y: auto;
+      background-color: rgba(15, 23, 42, 0.8);
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 0.75rem;
+    }
+
+    .chat-msg {
+      margin-bottom: 0.5rem;
+      font-size: 0.85rem;
+    }
+    .chat-msg .sender { font-weight: bold; margin-right: 0.4rem; }
+
+    .history-list {
+      max-height: 130px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 0.85rem;
+    }
+
+    .avatar-badge {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      background-color: #334155;
+      color: #f8fafc;
+      box-shadow: 0 4px 6px -1px rgba(0,0,0,0.2);
+    }
+
+    .auth-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(15, 23, 42, 0.96);
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .auth-card {
+      background-color: var(--card-bg);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 2rem;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+    }
+
+    @media (max-width: 768px) {
+      .container { padding-left: 0.75rem; padding-right: 0.75rem; }
+      header { flex-direction: column; gap: 0.75rem; align-items: stretch !important; }
+      .header-nav { justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Authentication Modal -->
+<div id="authScreen" class="auth-overlay">
+  <div class="auth-card text-light">
+    <div class="text-center mb-4">
+      <i class="fa-solid fa-chess-knight fs-1 text-warning mb-2"></i>
+      <h3 class="fw-bold" id="authTitle">Multi-AI Chess Arena</h3>
+      <p class="text-muted small" id="authSubtitle">Sign in or create an account to save your records</p>
+    </div>
+
+    <div id="authAlert" class="alert alert-danger d-none py-2 small" role="alert"></div>
+
+    <form id="loginForm">
+      <div class="mb-3">
+        <label class="form-label small fw-bold">Username</label>
+        <input type="text" id="loginUsername" class="form-control bg-dark text-light border-secondary" required autocomplete="username">
+      </div>
+      <div class="mb-3">
+        <label class="form-label small fw-bold">Password</label>
+        <input type="password" id="loginPassword" class="form-control bg-dark text-light border-secondary" required autocomplete="current-password">
+      </div>
+      <button type="submit" class="btn btn-warning w-100 fw-bold mb-3 shadow-sm">Sign In</button>
+      <div class="text-center">
+        <span class="small text-muted">New player?</span>
+        <a href="#" id="switchToSignup" class="small text-warning ms-1 fw-bold">Create account</a>
+      </div>
+    </form>
+
+    <form id="signupForm" class="d-none">
+      <div class="mb-3">
+        <label class="form-label small fw-bold">Choose Username</label>
+        <input type="text" id="signupUsername" class="form-control bg-dark text-light border-secondary" required autocomplete="username">
+      </div>
+      <div class="mb-3">
+        <label class="form-label small fw-bold">Password</label>
+        <input type="password" id="signupPassword" class="form-control bg-dark text-light border-secondary" required autocomplete="new-password">
+      </div>
+      <div class="mb-3">
+        <label class="form-label small fw-bold">Confirm Password</label>
+        <input type="password" id="signupConfirm" class="form-control bg-dark text-light border-secondary" required autocomplete="new-password">
+      </div>
+      <button type="submit" class="btn btn-success w-100 fw-bold mb-3 shadow-sm">Sign Up & Play</button>
+      <div class="text-center">
+        <span class="small text-muted">Already registered?</span>
+        <a href="#" id="switchToLogin" class="small text-warning ms-1 fw-bold">Sign In</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="container py-3">
+  <!-- Top Nav Bar -->
+  <header class="d-flex flex-wrap justify-content-between align-items-center pb-3 mb-4 border-bottom border-secondary">
+    <div class="d-flex align-items-center justify-content-between w-100 w-md-auto">
+      <div class="d-flex align-items-center gap-2">
+        <i class="fa-solid fa-chess-knight fs-3 text-warning"></i>
+        <h3 class="m-0 fw-bold">Chess Arena</h3>
+      </div>
+      <div id="userAccountMenu" class="dropdown">
+        <button class="btn btn-outline-warning btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">
+          <i class="fa-solid fa-user me-1"></i> <span id="currentUserDisplay">Player</span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end shadow">
+          <li><span class="dropdown-item-text text-muted small">W: <span id="userWins">0</span> | L: <span id="userLosses">0</span> | D: <span id="userDraws">0</span></span></li>
+          <li><hr class="dropdown-divider"></li>
+          <li><a class="dropdown-item text-danger" href="#" id="logoutBtn"><i class="fa-solid fa-right-from-bracket me-1"></i> Sign Out</a></li>
+        </ul>
+      </div>
+    </div>
+    
+    <ul class="nav header-nav m-0 mt-2 mt-md-0" id="familyTabs">
+      <li class="nav-item"><a class="nav-link active-gemini" data-family="gemini" href="#"><i class="fa-solid fa-microchip me-1"></i> Gemini</a></li>
+      <li class="nav-item"><a class="nav-link" data-family="chatgpt" href="#"><i class="fa-solid fa-robot me-1"></i> ChatGPT</a></li>
+      <li class="nav-item"><a class="nav-link" data-family="claude" href="#"><i class="fa-solid fa-brain me-1"></i> Claude</a></li>
+    </ul>
+  </header>
+
+  <div class="row g-4">
+    <!-- Sidebar Controls -->
+    <div class="col-lg-4 order-2 order-lg-1">
+      <div class="card bg-dark text-light border-secondary mb-3 shadow-sm">
+        <div class="card-body">
+          <div class="d-flex align-items-center gap-3 mb-3">
+            <div id="aiAvatar" class="avatar-badge">
+              <i class="fa-solid fa-microchip"></i>
+            </div>
+            <div>
+              <h5 id="aiName" class="m-0 fw-bold">Gemini 4 Argon & Flash 3.8</h5>
+              <small id="aiDescription" class="text-muted">Competitive AI environments & Google AI Studio 3D spatial evaluation engine</small>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small text-uppercase text-muted fw-bold">Sub-Model Roster</label>
+            <select id="subModelSelect" class="form-select bg-dark text-light border-secondary"></select>
+          </div>
+
+          <div class="d-grid gap-2">
+            <button id="newGameBtn" class="btn btn-warning fw-bold"><i class="fa-solid fa-rotate-right me-1"></i> New Game</button>
+            <div class="row g-2">
+              <div class="col-6">
+                <button id="resignBtn" class="btn btn-outline-danger w-100"><i class="fa-solid fa-flag me-1"></i> Resign</button>
+              </div>
+              <div class="col-6">
+                <button id="offerDrawBtn" class="btn btn-outline-secondary w-100"><i class="fa-solid fa-handshake me-1"></i> Draw</button>
+              </div>
+            </div>
+            <button id="flipBoardBtn" class="btn btn-outline-light"><i class="fa-solid fa-arrows-up-down me-1"></i> Flip Board</button>
+            <button id="leaderboardBtn" class="btn btn-outline-info" data-bs-toggle="modal" data-bs-target="#leaderboardModal"><i class="fa-solid fa-trophy me-1"></i> Leaderboard</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card bg-dark text-light border-secondary shadow-sm">
+        <div class="card-header border-secondary small text-uppercase fw-bold">
+          <i class="fa-solid fa-comments me-1"></i> AI Commentary
+        </div>
+        <div class="card-body">
+          <div id="chatBox" class="chat-box"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Board & History Area -->
+    <div class="col-lg-8 order-1 order-lg-2">
+      <div class="chess-container">
+        <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-danger" id="turnBadge">White to Move</span>
+            <span class="small text-muted" id="statusMessage">Game in progress</span>
+          </div>
+        </div>
+
+        <div id="board" class="chessboard"></div>
+
+        <div class="d-flex justify-content-between align-items-center mt-2 px-1">
+          <div class="d-flex align-items-center gap-2">
+            <i class="fa-solid fa-user text-warning"></i>
+            <span class="fw-bold"><span id="boardUserLabel">You</span> (White)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card bg-dark text-light border-secondary mt-3 shadow-sm">
+        <div class="card-header border-secondary small text-uppercase fw-bold">
+          <i class="fa-solid fa-list-ol me-1"></i> Move History Log
+        </div>
+        <div class="card-body p-2">
+          <div id="moveHistory" class="history-list row g-1"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Leaderboard Modal -->
+<div class="modal fade" id="leaderboardModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content bg-dark text-light border-secondary">
+      <div class="modal-header border-secondary">
+        <h5 class="modal-title text-warning"><i class="fa-solid fa-trophy me-2"></i>Global Leaderboard</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <table class="table table-dark table-striped mb-0">
+          <thead>
+            <tr><th>#</th><th>Player</th><th>W</th><th>L</th><th>D</th></tr>
+          </thead>
+          <tbody id="leaderboardTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  const PIECES = {
+    w: { p: '♙', r: '♖', n: '♘', b: '♗', q: '♕', k: '♔' },
+    b: { p: '♟', r: '♜', n: '♞', b: '♝', q: '♛', k: '♚' }
+  };
+
+  const AI_MODELS = {
+    gemini: {
+      name: "Gemini", color: "#0284c7", 
+      logoIcon: "fa-solid fa-microchip",
+      submodels: [
+        { id: "gemini-4-argon-flash-38", name: "Gemini 4 Argon & Flash 3.8", desc: "Competitive AI environments & Google AI Studio 3D spatial evaluation engine." },
+        { id: "gemini-3-pro-3", name: "Gemini 3 Pro / Gemini 3", desc: "Agentic 3D chess environments & Google Antigravity reasoning benchmarks." },
+        { id: "gemini-25-pro-20-flash", name: "Gemini 2.5 Pro & Gemini 2.0 Flash", desc: "Python Flask & open-source chess backend integration branch." },
+        { id: "chess-champ-gem", name: "Chess Champ (Gem)", desc: "Experimental built-in conversational Plus Gem with text notation logic." }
+      ],
+      taunts: { start: "Let's analyze opening trees with optimal multimodal depth.", capture: "Material rebalanced via structured reasoning branches.", resign: "Position evaluation complete. Resignation logged.", drawAccept: "Draw accepted. Board states are in absolute equilibrium." }
+    },
+    chatgpt: {
+      name: "ChatGPT", color: "#10b981", 
+      logoIcon: "fa-solid fa-robot",
+      submodels: [
+        { id: "chessgpt-retro", name: "ChessGPT (8-Bit Retro)", isRetro: true, desc: "Classic retro arcade chess engine" },
+        { id: "gpt-4o", name: "GPT-4o", desc: "Versatile grandmaster heuristic" }
+      ],
+      taunts: { start: "Game on! Strict rules enforced.", capture: "Solid trade!", resign: "GG! Thanks for playing.", drawAccept: "Agreed, it's a draw." }
+    },
+    claude: {
+      name: "Claude", color: "#8b5cf6", 
+      logoIcon: "fa-solid fa-brain",
+      submodels: [
+        { id: "haiku-5.5", name: "Haiku 5.5", desc: "Fast tactical responses" },
+        { id: "sonnet-5.5", name: "Sonnet 5.5", desc: "Balanced strategic play" },
+        { id: "opus-5.5", name: "Opus 5.5", desc: "Deep positional grandmaster calculation" }
+      ],
+      taunts: { start: "May strict chess legality govern us.", capture: "A clean capture conforming strictly to rules.", resign: "Thank you for the match.", drawAccept: "A dignified conclusion." }
+    }
+  };
+
+  let game = new Chess();
+  let accountsDB = JSON.parse(localStorage.getItem('chess_accounts_db')) || {};
+  let currentUser = null;
+  let currentFamily = 'gemini';
+  let currentModel = AI_MODELS.gemini.submodels[0];
+  let selectedSquare = null;
+  let legalMoves = [];
+  let isFlipped = false;
+
+  function initAuthSystem() {
+    const activeUsername = localStorage.getItem('chess_active_user');
+    if (activeUsername && accountsDB[activeUsername]) {
+      currentUser = accountsDB[activeUsername];
+      showMainApp();
+    } else {
+      document.getElementById('authScreen').classList.remove('d-none');
+    }
+
+    document.getElementById('switchToSignup').addEventListener('click', (e) => {
+      e.preventDefault();
+      document.getElementById('authTitle').innerText = "Create Account";
+      document.getElementById('authSubtitle').innerText = "Sign up to track wins, losses, and stats";
+      document.getElementById('loginForm').classList.add('d-none');
+      document.getElementById('signupForm').classList.remove('d-none');
+      document.getElementById('authAlert').classList.add('d-none');
+    });
+
+    document.getElementById('switchToLogin').addEventListener('click', (e) => {
+      e.preventDefault();
+      document.getElementById('authTitle').innerText = "Multi-AI Chess Arena";
+      document.getElementById('authSubtitle').innerText = "Sign in or create an account to save your records";
+      document.getElementById('signupForm').classList.add('d-none');
+      document.getElementById('loginForm').classList.remove('d-none');
+      document.getElementById('authAlert').classList.add('d-none');
+    });
+
+    document.getElementById('signupForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const user = document.getElementById('signupUsername').value.trim();
+      const pass = document.getElementById('signupPassword').value;
+      const confirm = document.getElementById('signupConfirm').value;
+
+      if (accountsDB[user]) {
+        const alertEl = document.getElementById('authAlert');
+        alertEl.innerText = "Username already exists!";
+        alertEl.classList.remove('d-none');
+        return;
+      }
+      if (pass !== confirm) {
+        const alertEl = document.getElementById('authAlert');
+        alertEl.innerText = "Passwords do not match!";
+        alertEl.classList.remove('d-none');
+        return;
+      }
+
+      accountsDB[user] = { username: user, password: pass, wins: 0, losses: 0, draws: 0 };
+      localStorage.setItem('chess_accounts_db', JSON.stringify(accountsDB));
+
+      currentUser = accountsDB[user];
+      localStorage.setItem('chess_active_user', user);
+      showMainApp();
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const user = document.getElementById('loginUsername').value.trim();
+      const pass = document.getElementById('loginPassword').value;
+
+      if (!accountsDB[user] || accountsDB[user].password !== pass) {
+        const alertEl = document.getElementById('authAlert');
+        alertEl.innerText = "Invalid username or password!";
+        alertEl.classList.remove('d-none');
+        return;
+      }
+
+      currentUser = accountsDB[user];
+      localStorage.setItem('chess_active_user', user);
+      showMainApp();
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', (e) => {
+      e.preventDefault();
+      localStorage.removeItem('chess_active_user');
+      currentUser = null;
+      document.getElementById('authScreen').classList.remove('d-none');
+    });
+  }
+
+  function updateRecord(result) {
+    if (!currentUser) return;
+    if (result === 'win') currentUser.wins++;
+    else if (result === 'loss') currentUser.losses++;
+    else if (result === 'draw') currentUser.draws++;
+
+    accountsDB[currentUser.username] = currentUser;
+    localStorage.setItem('chess_accounts_db', JSON.stringify(accountsDB));
+    updateUserHeaderUI();
+    renderLeaderboard();
+  }
+
+  function updateUserHeaderUI() {
+    if (!currentUser) return;
+    document.getElementById('currentUserDisplay').innerText = currentUser.username;
+    document.getElementById('boardUserLabel').innerText = currentUser.username;
+    document.getElementById('userWins').innerText = currentUser.wins;
+    document.getElementById('userLosses').innerText = currentUser.losses;
+    document.getElementById('userDraws').innerText = currentUser.draws;
+  }
+
+  function renderLeaderboard() {
+    const tbody = document.getElementById('leaderboardTableBody');
+    tbody.innerHTML = '';
+    const sortedUsers = Object.values(accountsDB).sort((a,b) => b.wins - a.wins);
+
+    sortedUsers.forEach((u, i) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${i + 1}</td><td>${u.username}</td><td>${u.wins}</td><td>${u.losses}</td><td>${u.draws}</td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function showMainApp() {
+    document.getElementById('authScreen').classList.add('d-none');
+    updateUserHeaderUI();
+    renderLeaderboard();
+    resetGame();
+  }
+
+  function initUI() {
+    initAuthSystem();
+    setupFamilyTabs();
+    updateSubModelDropdown();
+
+    document.getElementById('newGameBtn').addEventListener('click', resetGame);
+    document.getElementById('resignBtn').addEventListener('click', handleResign);
+    document.getElementById('offerDrawBtn').addEventListener('click', handleOfferDraw);
+    document.getElementById('flipBoardBtn').addEventListener('click', () => {
+      isFlipped = !isFlipped;
+      renderBoard();
+    });
+  }
+
+  function setupFamilyTabs() {
+    const tabs = document.querySelectorAll('#familyTabs .nav-link');
+    tabs.forEach(tab => {
+      tab.addEventListener('click', (e) => {
+        e.preventDefault();
+        tabs.forEach(t => t.className = 'nav-link');
+        const family = tab.dataset.family;
+        tab.classList.add(`active-${family}`);
+        currentFamily = family;
+        document.body.classList.toggle('retro-theme', family === 'chatgpt');
+        updateSubModelDropdown();
+      });
+    });
+
+    document.getElementById('subModelSelect').addEventListener('change', (e) => {
+      const subId = e.target.value;
+      currentModel = AI_MODELS[currentFamily].submodels.find(m => m.id === subId);
+      if (currentModel) {
+        document.getElementById('aiName').innerText = currentModel.name;
+        document.getElementById('aiDescription').innerText = currentModel.desc;
+        const avatarEl = document.getElementById('aiAvatar');
+        avatarEl.innerHTML = `<i class="${AI_MODELS[currentFamily].logoIcon}"></i>`;
+        addChatMessage(currentModel.name, `Loaded model profile: ${currentModel.name}. ${currentModel.desc}`);
+      }
+    });
+  }
+
+  function updateSubModelDropdown() {
+    const select = document.getElementById('subModelSelect');
+    select.innerHTML = '';
+    AI_MODELS[currentFamily].submodels.forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      opt.innerText = m.name;
+      select.appendChild(opt);
+    });
+    if (AI_MODELS[currentFamily].submodels.length > 0) {
+      currentModel = AI_MODELS[currentFamily].submodels[0];
+      select.value = currentModel.id;
+      document.getElementById('aiName').innerText = currentModel.name;
+      document.getElementById('aiDescription').innerText = currentModel.desc;
+      const avatarEl = document.getElementById('aiAvatar');
+      avatarEl.innerHTML = `<i class="${AI_MODELS[currentFamily].logoIcon}"></i>`;
+    }
+  }
+
+  function addChatMessage(sender, text) {
+    const box = document.getElementById('chatBox');
+    const msg = document.createElement('div');
+    msg.className = 'chat-msg';
+    msg.innerHTML = `<span class="sender" style="color:${AI_MODELS[currentFamily].color}">${sender}:</span> ${text}`;
+    box.appendChild(msg);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function algToCoords(alg) {
+    const col = alg.charCodeAt(0) - 97;
+    const row = 8 - parseInt(alg[1]);
+    return { r: row, c: col };
+  }
+
+  function coordsToAlg(r, c) {
+    const files = ['a','b','c','d','e','f','g','h'];
+    const ranks = ['8','7','6','5','4','3','2','1'];
+    return files[c] + ranks[r];
+  }
+
+  function renderBoard() {
+    const boardEl = document.getElementById('board');
+    boardEl.innerHTML = '';
+    const boardState = game.board();
+
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const row = isFlipped ? 7 - r : r;
+        const col = isFlipped ? 7 - c : c;
+        const square = document.createElement('div');
+        square.className = `square ${(row + col) % 2 === 0 ? 'light' : 'dark'}`;
+        
+        const pieceObj = boardState[row][col];
+        if (pieceObj) {
+          const pieceEl = document.createElement('div');
+          pieceEl.className = 'piece';
+          const isWhite = pieceObj.color === 'w';
+          pieceEl.innerText = PIECES[pieceObj.color][pieceObj.type];
+          pieceEl.style.color = isWhite ? '#ffffff' : '#000000';
+          square.appendChild(pieceEl);
+        }
+
+        if (selectedSquare && selectedSquare.r === row && selectedSquare.c === col) {
+          square.classList.add('selected');
+        }
+
+        if (game.in_check()) {
+          const kingSquare = findKingSquare(game.turn());
+          if (kingSquare && kingSquare.r === row && kingSquare.c === col) {
+            square.classList.add('in-check');
+          }
+        }
+
+        if (legalMoves.some(m => m.r === row && m.c === col)) {
+          const indicator = document.createElement('div');
+          indicator.className = boardState[row][col] ? 'capture-indicator' : 'move-indicator';
+          square.appendChild(indicator);
+        }
+
+        square.addEventListener('click', () => handleSquareClick(row, col));
+        boardEl.appendChild(square);
+      }
+    }
+  }
+
+  function findKingSquare(color) {
+    const b = game.board();
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const p = b[r][c];
+        if (p && p.type === 'k' && p.color === color) return { r, c };
+      }
+    }
+    return null;
+  }
+
+  function handleSquareClick(row, col) {
+    if (game.game_over() || game.turn() !== 'w') return;
+
+    const squareAlg = coordsToAlg(row, col);
+    const piece = game.get(squareAlg);
+
+    if (piece && piece.color === 'w') {
+      selectedSquare = { r: row, c: col, alg: squareAlg };
+      const rawMoves = game.moves({ square: squareAlg, verbose: true });
+      legalMoves = rawMoves.map(m => algToCoords(m.to));
+      renderBoard();
+      return;
+    }
+
+    if (selectedSquare) {
+      const rawMoves = game.moves({ square: selectedSquare.alg, verbose: true });
+      const matchedMove = rawMoves.find(m => {
+        const target = algToCoords(m.to);
+        return target.r === row && target.c === col;
+      });
+
+      if (matchedMove) {
+        const result = game.move({ from: selectedSquare.alg, to: squareAlg, promotion: 'q' });
+        if (result) {
+          selectedSquare = null;
+          legalMoves = [];
+          updateMoveHistoryUI();
+          renderBoard();
+          const isOver = checkGameStatus();
+
+          if (!isOver && game.turn() === 'b') {
+            setTimeout(triggerAIMove, 350);
+          }
+        }
+      } else {
+        selectedSquare = null;
+        legalMoves = [];
+        renderBoard();
+      }
+    }
+  }
+
+  function updateMoveHistoryUI() {
+    const history = game.history();
+    const historyEl = document.getElementById('moveHistory');
+    historyEl.innerHTML = '';
+    for (let i = 0; i < history.length; i += 2) {
+      const div = document.createElement('div');
+      div.className = 'col-6';
+      div.innerText = `${Math.floor(i / 2) + 1}. ${history[i]} ${history[i + 1] || ''}`;
+      historyEl.appendChild(div);
+    }
+    historyEl.scrollTop = historyEl.scrollHeight;
+  }
+
+  function checkGameStatus() {
+    if (game.in_checkmate()) {
+      const winner = game.turn() === 'w' ? 'Black' : 'White';
+      document.getElementById('statusMessage').innerText = `Checkmate! ${winner} wins.`;
+      document.getElementById('turnBadge').innerText = `${winner} Wins`;
+      document.getElementById('turnBadge').className = "badge bg-dark";
+      addChatMessage(currentModel.name, "Checkmate detected! Analysis complete.");
+      updateRecord(winner === 'White' ? 'win' : 'loss');
+      return true;
+    } else if (game.in_draw() || game.in_stalemate() || game.in_threefold_repetition()) {
+      document.getElementById('statusMessage').innerText = "Game drawn.";
+      document.getElementById('turnBadge').innerText = "Draw";
+      document.getElementById('turnBadge').className = "badge bg-secondary";
+      addChatMessage(currentModel.name, "Draw condition evaluated.");
+      updateRecord('draw');
+      return true;
+    } else if (game.in_check()) {
+      document.getElementById('statusMessage').innerText = "Check!";
+      document.getElementById('turnBadge').innerText = "Check!";
+      document.getElementById('turnBadge').className = "badge bg-warning text-dark";
+    } else {
+      document.getElementById('statusMessage').innerText = "Game in progress";
+      document.getElementById('turnBadge').innerText = game.turn() === 'w' ? "White to Move" : `${currentModel.name}'s Turn`;
+      document.getElementById('turnBadge').className = `badge ${game.turn() === 'w' ? 'bg-danger' : 'bg-primary'}`;
+    }
+    return false;
+  }
+
+  function handleResign() {
+    if (game.game_over()) return;
+    document.getElementById('statusMessage').innerText = "You resigned.";
+    document.getElementById('turnBadge').innerText = "Black Wins";
+    document.getElementById('turnBadge').className = "badge bg-dark";
+    addChatMessage(currentModel.name, AI_MODELS[currentFamily].taunts.resign);
+    updateRecord('loss');
+    game.load("8/8/8/8/8/8/8/8 w - - 0 1");
+  }
+
+  function handleOfferDraw() {
+    if (game.game_over()) return;
+    document.getElementById('statusMessage').innerText = "Drawn by agreement.";
+    document.getElementById('turnBadge').innerText = "Draw";
+    document.getElementById('turnBadge').className = "badge bg-secondary";
+    addChatMessage(currentModel.name, AI_MODELS[currentFamily].taunts.drawAccept);
+    updateRecord('draw');
+    game.load("8/8/8/8/8/8/8/8 w - - 0 1");
+  }
+
+  function triggerAIMove() {
+    if (game.game_over()) return;
+
+    const possibleMoves = game.moves({ verbose: true });
+    if (possibleMoves.length === 0) return;
+
+    const captures = possibleMoves.filter(m => m.captured);
+    const chosenMove = captures.length > 0 && Math.random() < 0.7 
+      ? captures[Math.floor(Math.random() * captures.length)] 
+      : possibleMoves[Math.floor(Math.random() * possibleMoves.length)];
+
+    const res = game.move(chosenMove);
+    if (res) {
+      if (res.captured) {
+        addChatMessage(currentModel.name, AI_MODELS[currentFamily].taunts.capture);
+      }
+      updateMoveHistoryUI();
+      renderBoard();
+      checkGameStatus();
+    }
+  }
+
+  function resetGame() {
+    game.reset();
+    selectedSquare = null;
+    legalMoves = [];
+    document.getElementById('statusMessage').innerText = "Game in progress";
+    document.getElementById('turnBadge').innerText = "White to Move";
+    document.getElementById('turnBadge').className = "badge bg-danger";
+    updateMoveHistoryUI();
+    renderBoard();
+    addChatMessage(currentModel.name, "Board reset! Ready for your move.");
+  }
+
+  window.onload = initUI;
+</script>
+</body>
+</html>
